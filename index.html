@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RENサービス | 業務連鎖・最適化ソリューション</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #121212;
+            color: #E5E7EB;
+        }
+        .color-primary { background-color: #9CA3AF; }
+        .text-primary { color: #9CA3AF; }
+        .border-primary { border-color: #9CA3AF; }
+        .main-hero {
+            background: linear-gradient(180deg, #121212 0%, #1F2937 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: #E5E7EB;
+            padding: 2rem;
+            padding-top: 8rem;
+            padding-bottom: 8rem;
+            min-height: 90vh;
+        }
+        .cta-button-ai {
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+            border-style: dashed;
+            white-space: nowrap;
+        }
+        .cta-button-ai:hover { background-color: #1F2937; }
+        .trust-bar { background-color: #1F2937; }
+        .svg-icon {
+            width: 2.5rem;
+            height: 2.5rem;
+            fill: #9CA3AF;
+            margin-bottom: 0.5rem;
+            transition: fill 0.3s ease;
+        }
+        .trust-item:hover .svg-icon { fill: #D1D5DB; }
+        .catch-copy { font-size: 3rem; }
+        @media (min-width: 640px) { .catch-copy { font-size: 4.5rem; } }
+        #result-box {
+            border: 1px solid #4B5563;
+            background-color: #1F2937;
+            padding: 1rem;
+            margin-top: 1.5rem;
+            border-radius: 0.5rem;
+            text-align: left;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        }
+        #result-box h1, #result-box h2, #result-box h3 { color: #D1D5DB; margin-top: 1rem; font-weight: bold; }
+        #result-box ul { list-style-type: disc; padding-left: 1.5rem; }
+        #result-box strong { color: #E5E7EB; }
+    </style>
+</head>
+<body>
+    <script>
+        const apiKey = "AIzaSyC9ociwWuIIgLPZCWOd8ysDsCSwp_wu_CQ";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+        async function fetchWithBackoff(payload, maxRetries = 5) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.status === 429 && i < maxRetries - 1) {
+                        const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        continue;
+                    }
+
+                    if (!response.ok) throw new Error(await response.text());
+                    return response.json();
+                } catch (e) {
+                    if (i === maxRetries - 1) throw e;
+                    const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        async function generateBpoPlan() {
+            const q = document.getElementById('user-query');
+            const resultArea = document.getElementById('ai-result-area');
+            const resultBox = document.getElementById('result-box');
+            const loading = document.getElementById('loading-indicator');
+            const userQuery = q.value.trim();
+
+            if (!userQuery) {
+                resultBox.innerHTML = '<p class="text-red-400">業務のお悩みを入力してください。</p>';
+                resultArea.classList.remove('hidden');
+                return;
+            }
+
+            resultBox.innerHTML = '';
+            resultArea.classList.remove('hidden');
+            loading.classList.remove('hidden');
+
+            const systemPrompt = `あなたは、RENサービスのAIアシスタントです。専門用語を使わず、小学生にもわかる言葉で『課題解決のヒント』を提案してください。`;
+            const userPrompt = `私のお悩みはこれです: ${userQuery}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+            };
+
+            try {
+                const result = await fetchWithBackoff(payload);
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text || '生成できませんでした。';
+                resultBox.innerHTML = marked.parse(text);
+            } catch (e) {
+                resultBox.innerHTML = '<p class="text-red-400">AIとの通信に問題が発生しています。</p>';
+            } finally {
+                loading.classList.add('hidden');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const button = document.getElementById('ai-consult-button');
+            const input = document.getElementById('user-query');
+
+            button.addEventListener('click', generateBpoPlan);
+
+            // Enterキーで送信
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') generateBpoPlan();
+            });
+        });
+    </script>
+
+    <!-- ここから下は元のデザインをそのまま保持 -->
+
+    <section class="main-hero">
+        <div class="p-4 md:p-8 max-w-4xl w-full">
+            <div class="mb-4 text-6xl font-black text-primary tracking-widest">
+                REN <span class="text-gray-600 text-2xl font-normal">Service</span>
+            </div>
+            <p class="text-xl md:text-2xl font-bold mb-3 uppercase tracking-widest text-gray-500">
+                Business Process Integration
+            </p>
+            <h1 class="catch-copy font-black leading-tight mb-6 tracking-tight text-white">
+                業務のムダをなくし、<br class="hidden sm:inline">連携でスピードアップ。
+            </h1>
+            <p class="text-lg md:text-xl font-medium mb-12 max-w-2xl mx-auto text-gray-400">
+                バラバラに存在する業務プロセスを一本に「連携（REN）」させ、企業の生産性を最大化するソリューションです。
+            </p>
+
+            <div class="w-full max-w-3xl mx-auto p-6 bg-black rounded-xl shadow-2xl border border-gray-700">
+                <h3 class="text-xl font-bold mb-3 text-primary flex items-center justify-center">
+                    <span class="mr-2 text-3xl leading-none">⚙️</span> あなたのお悩みをAIが診断。
+                </h3>
+
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="user-query" placeholder="例: データ入力と承認プロセスが複雑でミスが多い" class="flex-grow p-3 border border-gray-700 rounded-lg bg-gray-900 text-white" />
+                    <button id="ai-consult-button" class="cta-button-ai px-6 py-3 text-lg font-semibold border-2 border-primary text-primary bg-black rounded-lg hover:bg-gray-900">
+                        ✨ 提案を生成
+                    </button>
+                </div>
+
+                <div id="ai-result-area" class="mt-4 hidden">
+                    <div id="loading-indicator" class="text-center text-gray-500 mt-4 hidden">生成中...</div>
+                    <h4 class="text-lg font-bold text-gray-400 mb-2 mt-4">AIからの提案:</h4>
+                    <div id="result-box" class="p-4 text-gray-200 text-sm leading-relaxed"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+</body>
+</html>
